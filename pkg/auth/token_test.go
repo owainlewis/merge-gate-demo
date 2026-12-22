@@ -7,12 +7,40 @@ import (
 )
 
 func TestParseBearer(t *testing.T) {
-	tok, err := ParseBearer("Bearer abc123")
-	if err != nil || tok != "abc123" {
-		t.Fatalf("ParseBearer = %q, %v", tok, err)
+	tests := []struct {
+		name    string
+		header  string
+		want    string
+		wantErr error
+	}{
+		{name: "standard Bearer", header: "Bearer abc123", want: "abc123"},
+		{name: "lowercase bearer", header: "bearer abc123", want: "abc123"},
+		{name: "uppercase BEARER", header: "BEARER abc123", want: "abc123"},
+		{name: "mixed case BeArEr", header: "BeArEr abc123", want: "abc123"},
+		{name: "extra whitespace around token", header: "bearer   abc123  ", want: "abc123"},
+		{name: "token case preserved", header: "bearer AbC123xYz", want: "AbC123xYz"},
+		{name: "different scheme", header: "Basic xyz", wantErr: ErrMalformedHeader},
+		{name: "empty header", header: "", wantErr: ErrMalformedHeader},
+		{name: "scheme only", header: "Bearer", wantErr: ErrMalformedHeader},
+		{name: "missing space separator", header: "Bearerabc123", wantErr: ErrMalformedHeader},
+		{name: "empty token after space", header: "bearer ", wantErr: ErrMalformedHeader},
+		{name: "whitespace-only token", header: "BEARER   ", wantErr: ErrMalformedHeader},
+		{name: "leading whitespace", header: " Bearer abc123", wantErr: ErrMalformedHeader},
 	}
-	if _, err := ParseBearer("Basic xyz"); !errors.Is(err, ErrMalformedHeader) {
-		t.Fatalf("expected ErrMalformedHeader, got %v", err)
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := ParseBearer(tc.header)
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("ParseBearer(%q) error = %v, want %v", tc.header, err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Fatalf("ParseBearer(%q) = %q, %v; want %q, nil", tc.header, got, err, tc.want)
+			}
+		})
 	}
 }
 
